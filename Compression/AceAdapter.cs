@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using ArchiverApp.Strategies;
+using ArchiverApp.Compression;
 
-namespace ArchiverApp.Adapters
+namespace ArchiverApp.Compression
 {
     public class AceAdapter : ICompressionStrategy
     {

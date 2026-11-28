@@ -4,7 +4,7 @@ using System.Linq;
 using Dapper;
 using ArchiverApp.Models;
 
-namespace ArchiverApp.Repositories
+namespace ArchiverApp.Data
 {
     public interface IArchiveRepository
     {

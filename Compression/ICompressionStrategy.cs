@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace ArchiverApp.Strategies
+namespace ArchiverApp.Compression
 {
     // спільний інтерфейс для всіх форматів архівів
     public interface ICompressionStrategy

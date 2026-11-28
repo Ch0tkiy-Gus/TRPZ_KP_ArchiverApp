@@ -5,9 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using ArchiverApp.Models;
-using ArchiverApp.Repositories;
-using ArchiverApp.Strategies;
-using ArchiverApp.Adapters;
+using ArchiverApp.Data;
+using ArchiverApp.Compression;
+using ArchiverApp.Compression;
 
 namespace ArchiverApp
 {

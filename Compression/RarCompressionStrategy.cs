@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace ArchiverApp.Strategies
+namespace ArchiverApp.Compression
 {
     public class RarCompressionStrategy : ICompressionStrategy
     {

@@ -2,7 +2,7 @@ using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
 
-namespace ArchiverApp.Adapters
+namespace ArchiverApp.Compression
 {
     public class LegacyTarGzLibrary
     {

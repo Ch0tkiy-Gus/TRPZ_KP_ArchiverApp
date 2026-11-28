@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace ArchiverApp.Adapters
+namespace ArchiverApp.Compression
 {
     public class LegacyAceLibrary
     {

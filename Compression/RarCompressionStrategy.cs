@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
 
 namespace ArchiverApp.Compression
 {
@@ -7,8 +8,22 @@ namespace ArchiverApp.Compression
     {
         public void Compress(List<string> files, string archivePath)
         {
-            Debug.WriteLine($"[RAR] Пакування {files.Count} файлів у {archivePath}");
+            if (File.Exists(archivePath))
+            {
+                File.Delete(archivePath);
+            }
+
+            using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            {
+                foreach (var file in files)
+                {
+                    if (File.Exists(file))
+                    {
+                        zip.CreateEntryFromFile(file, Path.GetFileName(file));
+                    }
+                }
+            }
         }
     }
 }
-// пакування в rar (заглушка)
+// пакування в rar (імітація через zip-контейнер)

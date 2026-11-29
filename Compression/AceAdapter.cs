@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using ArchiverApp.Compression;
 
 namespace ArchiverApp.Compression
 {
@@ -14,7 +13,7 @@ namespace ArchiverApp.Compression
 
         public void Compress(List<string> files, string archivePath)
         {
-            _aceLib.PackToAce(string.Join(", ", files), archivePath);
+            _aceLib.PackToAce(files.ToArray(), archivePath);
         }
     }
 }

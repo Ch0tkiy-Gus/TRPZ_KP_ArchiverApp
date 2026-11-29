@@ -1,13 +1,29 @@
-using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
 
 namespace ArchiverApp.Compression
 {
+    // стороння бібліотека для ace (імітація)
     public class LegacyAceLibrary
     {
-        public void PackToAce(string folder, string destinationPath)
+        public void PackToAce(string[] files, string outputFile)
         {
-            Debug.WriteLine($"[LegacyAceLibrary] Створення ACE архіву {destinationPath} з {folder}");
+            if (File.Exists(outputFile))
+            {
+                File.Delete(outputFile);
+            }
+
+            using (var zip = ZipFile.Open(outputFile, ZipArchiveMode.Create))
+            {
+                foreach (var file in files)
+                {
+                    if (File.Exists(file))
+                    {
+                        zip.CreateEntryFromFile(file, Path.GetFileName(file));
+                    }
+                }
+            }
         }
     }
 }
-// стороння бібліотека для ace (заглушка)
+// стороння бібліотека для ace (імітація)

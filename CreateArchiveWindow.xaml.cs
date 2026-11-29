@@ -61,22 +61,7 @@ namespace ArchiverApp
 
             var format = (FormatComboBox.SelectedItem as ComboBoxItem)?.Content.ToString();
 
-            switch (format)
-            {
-                case ".rar":
-                    _compressionStrategy = new RarCompressionStrategy();
-                    break;
-                case ".tar.gz":
-                    _compressionStrategy = new TarGzAdapter(new LegacyTarGzLibrary());
-                    break;
-                case ".ace":
-                    _compressionStrategy = new AceAdapter(new LegacyAceLibrary());
-                    break;
-                case ".zip":
-                default:
-                    _compressionStrategy = new ZipCompressionStrategy();
-                    break;
-            }
+            _compressionStrategy = ArchiveFactory.CreateStrategy(format);
 
            // папка для збереження готових архівів
             string archivesDir = Path.Combine(Directory.GetCurrentDirectory(), "Archives");

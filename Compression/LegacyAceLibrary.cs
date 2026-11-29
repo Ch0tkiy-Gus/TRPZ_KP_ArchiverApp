@@ -3,7 +3,6 @@ using System.IO.Compression;
 
 namespace ArchiverApp.Compression
 {
-    // стороння бібліотека для ace (імітація)
     public class LegacyAceLibrary
     {
         public void PackToAce(string[] files, string outputFile)

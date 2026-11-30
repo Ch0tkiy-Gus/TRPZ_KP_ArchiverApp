@@ -70,6 +70,9 @@ namespace ArchiverApp
             string archivePath = Path.Combine(archivesDir, $"{NameTextBox.Text}{format}");
             _compressionStrategy.Compress(_selectedFiles, archivePath);
 
+            long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
+            long packedPerFile = _selectedFiles.Count > 0 ? totalPackedSize / _selectedFiles.Count : 0;
+
             var archive = new Archive
             {
                 Name = NameTextBox.Text,
@@ -84,14 +87,18 @@ namespace ArchiverApp
 
             foreach (var filePath in _selectedFiles)
             {
+                var fileInfo = new FileInfo(filePath);
                 archive.Items.Add(new ArchiveItem
                 {
-                    InternalPath = Path.GetFileName(filePath),
+                    InternalPath = fileInfo.Name,
                     IsDirectory = false,
-                    OriginalSize = 1024,
-                    PackedSize = 512
+                    OriginalSize = fileInfo.Exists ? fileInfo.Length : 0,
+                    PackedSize = packedPerFile
                 });
             }
+
+            _repo.Save(archive);
+            DialogResult = true;
 
             _repo.Save(archive);
             DialogResult = true;

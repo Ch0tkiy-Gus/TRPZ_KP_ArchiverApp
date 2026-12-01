@@ -26,7 +26,7 @@ namespace ArchiverApp.Services
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
             strategy.Compress(files, archivePath);
 
-            // рахуємо стиснутий розмір на файл
+// рахуємо стиснутий розмір на файл
             long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
             long packedPerFile = files.Count > 0 ? totalPackedSize / files.Count : 0;
 
@@ -81,6 +81,32 @@ namespace ArchiverApp.Services
             using var stream = File.OpenRead(filePath);
             byte[] hash = sha256.ComputeHash(stream);
             return Convert.ToHexString(hash);
+        }
+
+// отримання вмісту архіву з бази
+        public List<ArchiveItem> GetArchiveItems(Archive archive)
+        {
+            return _repo.GetArchiveItems(archive.Id.ToString());
+        }
+
+// видалення архіву з диска (разом із .part файлами) та з бд
+        public void DeleteArchive(Archive archive)
+        {
+            string fileName = $"{archive.Name}{archive.Format}";
+            string archivePath = Path.Combine(_archivesFolder, fileName);
+
+            if (File.Exists(archivePath))
+                File.Delete(archivePath);
+
+            if (Directory.Exists(_archivesFolder))
+            {
+                foreach (var partFile in Directory.GetFiles(_archivesFolder, $"{fileName}.part*"))
+                {
+                    File.Delete(partFile);
+                }
+            }
+
+            _repo.DeleteArchive(archive.Id.ToString());
         }
     }
 }

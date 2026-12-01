@@ -73,5 +73,20 @@ namespace ArchiverApp.Data
             }
             return archive;
         }
+
+// отримання списку файлів всередині обраного архіву
+        public List<ArchiveItem> GetArchiveItems(string archiveId)
+        {
+            var sql = "SELECT * FROM ArchiveItems WHERE ArchiveId = @ArchiveId";
+            return _db.Query<ArchiveItem>(sql, new { ArchiveId = archiveId }).ToList();
+        }
+
+// видалення архіву та пов'язаних записів із бд
+        public void DeleteArchive(string archiveId)
+        {
+            _db.Execute("DELETE FROM ArchiveItems WHERE ArchiveId = @ArchiveId", new { ArchiveId = archiveId });
+            _db.Execute("DELETE FROM Metadata WHERE ArchiveId = @ArchiveId", new { ArchiveId = archiveId });
+            _db.Execute("DELETE FROM Archives WHERE Id = @Id", new { Id = archiveId });
+        }
     }
 }

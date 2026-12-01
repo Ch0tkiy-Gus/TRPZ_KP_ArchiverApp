@@ -49,5 +49,45 @@ namespace ArchiverApp
         {
             MessageBox.Show("Цілісність перевірено. Пошкоджень не виявлено.", "Звіт", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+
+
+        private void OpenDetails_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var facade = new ArchiverFacade(_repo);
+            var detailsWindow = new ArchiveDetailsWindow(selected, facade)
+            {
+                Owner = this
+            };
+            detailsWindow.ShowDialog();
+        }
+
+        private void DeleteArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                 MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"Видалити архів \"{selected.Name}{selected.Format}\"?",
+                "Підтвердження",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning
+            );
+
+            if (confirm == MessageBoxResult.Yes)
+         {
+                var facade = new ArchiverFacade(_repo);
+                facade.DeleteArchive(selected);
+                LoadArchives();
+            }  
+     }
     }
 }

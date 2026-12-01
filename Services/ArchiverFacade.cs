@@ -26,9 +26,15 @@ namespace ArchiverApp.Services
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
             strategy.Compress(files, archivePath);
 
-// рахуємо стиснутий розмір на файл
+// рахуємо загальний стиснутий і оригінальний розміри
             long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
-            long packedPerFile = files.Count > 0 ? totalPackedSize / files.Count : 0;
+            long totalOriginalSize = 0;
+            foreach (var filePath in files)
+            {
+                var fi = new FileInfo(filePath);
+                if (fi.Exists)
+                    totalOriginalSize += fi.Length;
+            }
 
             var archive = new Archive
             {
@@ -45,12 +51,17 @@ namespace ArchiverApp.Services
             foreach (var filePath in files)
             {
                 var fileInfo = new FileInfo(filePath);
+                long origSize = fileInfo.Exists ? fileInfo.Length : 0;
+                long packedSize = totalOriginalSize > 0
+                    ? (long)Math.Round((double)origSize / totalOriginalSize * totalPackedSize)
+                    : (files.Count > 0 ? totalPackedSize / files.Count : 0);
+
                 archive.Items.Add(new ArchiveItem
                 {
                     InternalPath = fileInfo.Name,
                     IsDirectory = false,
-                    OriginalSize = fileInfo.Exists ? fileInfo.Length : 0,
-                    PackedSize = packedPerFile
+                    OriginalSize = origSize,
+                    PackedSize = packedSize
                 });
             }
 

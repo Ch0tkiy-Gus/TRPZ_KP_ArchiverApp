@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using ArchiverApp.Compression;
 using ArchiverApp.Data;
 using ArchiverApp.Models;
@@ -25,6 +26,7 @@ namespace ArchiverApp.Services
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
             strategy.Compress(files, archivePath);
 
+            // рахуємо стиснутий розмір на файл
             long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
             long packedPerFile = files.Count > 0 ? totalPackedSize / files.Count : 0;
 
@@ -32,7 +34,7 @@ namespace ArchiverApp.Services
             {
                 Name = name,
                 Format = format,
-                Checksum = Guid.NewGuid().ToString().Substring(0, 8),
+                Checksum = ComputeSha256(archivePath),
                 Meta = new Metadata
                 {
                     CompressionLevel = compressionLevel,
@@ -54,6 +56,31 @@ namespace ArchiverApp.Services
 
             _repo.Save(archive);
             return archive;
+        }
+
+        public (bool IsValid, string Message) VerifyArchive(Archive archive)
+        {
+            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
+
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            string currentHash = ComputeSha256(archivePath);
+            if (currentHash == archive.Checksum)
+                return (true, $"Архів цілий.\nSHA-256: {currentHash}");
+
+            return (false, $"Архів пошкоджено або змінено!\nОчікувалось: {archive.Checksum}\nЗараз: {currentHash}");
+        }
+
+        private string ComputeSha256(string filePath)
+        {
+            if (!File.Exists(filePath))
+                return string.Empty;
+
+            using var sha256 = SHA256.Create();
+            using var stream = File.OpenRead(filePath);
+            byte[] hash = sha256.ComputeHash(stream);
+            return Convert.ToHexString(hash);
         }
     }
 }

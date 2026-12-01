@@ -1,6 +1,8 @@
 using System.Windows;
 using Microsoft.Data.Sqlite;
 using ArchiverApp.Data;
+using ArchiverApp.Services;
+using ArchiverApp.Models;
 
 namespace ArchiverApp
 {
@@ -28,6 +30,19 @@ namespace ArchiverApp
             {
                 LoadArchives();
             }
+        }
+
+        private void TestArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var facade = new ArchiverFacade(_repo);
+         var result = facade.VerifyArchive(selected);
+            MessageBox.Show(result.Message, result.IsValid ? "Успішно" : "Помилка");
         }
 
         private void CheckIntegrity_Click(object sender, RoutedEventArgs e)

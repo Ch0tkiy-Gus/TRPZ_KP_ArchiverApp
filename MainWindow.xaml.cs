@@ -65,6 +65,7 @@ namespace ArchiverApp
                 Owner = this
             };
             detailsWindow.ShowDialog();
+            LoadArchives();
         }
 
         private void DeleteArchive_Click(object sender, RoutedEventArgs e)

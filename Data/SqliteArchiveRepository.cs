@@ -88,5 +88,56 @@ namespace ArchiverApp.Data
             _db.Execute("DELETE FROM Metadata WHERE ArchiveId = @ArchiveId", new { ArchiveId = archiveId });
             _db.Execute("DELETE FROM Archives WHERE Id = @Id", new { Id = archiveId });
         }
+
+// оновлення списку файлів і контрольної суми після редагування архіву
+        public void UpdateArchiveContent(string archiveId, List<ArchiveItem> items, string newChecksum)
+        {
+            bool wasClosed = _db.State == ConnectionState.Closed;
+            if (wasClosed)
+                _db.Open();
+
+            using var transaction = _db.BeginTransaction();
+            try
+            {
+                _db.Execute(
+                    "UPDATE Archives SET Checksum = @Checksum WHERE Id = @Id",
+                    new { Id = archiveId, Checksum = newChecksum },
+                    transaction
+                );
+
+                _db.Execute(
+                    "DELETE FROM ArchiveItems WHERE ArchiveId = @ArchiveId",
+                    new { ArchiveId = archiveId },
+                    transaction
+                );
+
+                if (items.Any())
+                {
+                    string sqlItems = "INSERT INTO ArchiveItems (Id, ArchiveId, InternalPath, IsDirectory, OriginalSize, PackedSize) VALUES (@Id, @ArchiveId, @InternalPath, @IsDirectory, @OriginalSize, @PackedSize)";
+                    var itemsToInsert = items.Select(i => new
+                    {
+                        i.Id,
+                        ArchiveId = archiveId,
+                        i.InternalPath,
+                        i.IsDirectory,
+                        i.OriginalSize,
+                        i.PackedSize
+                    });
+                    _db.Execute(sqlItems, itemsToInsert, transaction);
+                }
+
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+            finally
+            {
+                if (wasClosed)
+                    _db.Close();
+            }
+        }
     }
 }

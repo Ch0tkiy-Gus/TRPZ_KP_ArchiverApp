@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using ArchiverApp.Compression;
 using ArchiverApp.Data;
 using ArchiverApp.Models;
+using System.IO.Compression;
+using System.Linq;
 
 namespace ArchiverApp.Services
 {
@@ -152,6 +154,79 @@ namespace ArchiverApp.Services
 
             int totalParts = partNumber - 1;
             return (true, $"Архів розбито на {totalParts} част. (по {partSizeBytes / 1024} КБ) у папці {_archivesFolder}.");
+        }
+
+        // додавання файлу всередину існуючого .zip архіву
+        public (bool Success, string Message) AddFileToArchive(Archive archive, string filePath)
+        {
+            if (!archive.Format.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                return (false, "Редагування вмісту підтримується лише для .zip архівів.");
+
+            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            if (!File.Exists(filePath))
+                return (false, "Обраний файл не знайдено.");
+
+            string entryName = Path.GetFileName(filePath);
+
+            using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update))
+            {
+                var existing = zip.GetEntry(entryName);
+                existing?.Delete();
+                zip.CreateEntryFromFile(filePath, entryName);
+            }
+
+            SyncZipWithDatabase(archive, archivePath);
+            return (true, $"Файл \"{entryName}\" додано до архіву. Контрольну суму оновлено.");
+        }
+
+        public (bool Success, string Message) RemoveFileFromArchive(Archive archive, ArchiveItem item)
+        {
+            if (!archive.Format.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                return (false, "Редагування вмісту підтримується лише для .zip архівів.");
+
+            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update))
+            {
+                var entry = zip.GetEntry(item.InternalPath)
+                    ?? zip.Entries.FirstOrDefault(e => Path.GetFileName(e.FullName) == item.InternalPath);
+
+                if (entry == null)
+                    return (false, "Файл не знайдено всередині архіву.");
+
+                entry.Delete();
+            }
+
+            SyncZipWithDatabase(archive, archivePath);
+            return (true, $"Файл \"{item.InternalPath}\" видалено з архіву. Контрольну суму оновлено.");
+        }
+        private void SyncZipWithDatabase(Archive archive, string archivePath)
+        {
+            var updatedItems = new List<ArchiveItem>();
+
+            using (var zip = ZipFile.OpenRead(archivePath))
+            {
+                foreach (var entry in zip.Entries)
+                {
+                    updatedItems.Add(new ArchiveItem
+                    {
+                        InternalPath = entry.FullName,
+                        IsDirectory = string.IsNullOrEmpty(entry.Name),
+                        OriginalSize = entry.Length,
+                        PackedSize = entry.CompressedLength
+                    });
+                }
+            }
+
+            string newChecksum = ComputeSha256(archivePath);
+            _repo.UpdateArchiveContent(archive.Id.ToString(), updatedItems, newChecksum);
+            archive.Checksum = newChecksum;
+            archive.Items = updatedItems;
         }
     }
 }

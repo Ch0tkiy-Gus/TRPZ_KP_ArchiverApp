@@ -88,6 +88,24 @@ namespace ArchiverApp
                 facade.DeleteArchive(selected);
                 LoadArchives();
             }  
-     }
+        }
+
+        private void SplitArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var facade = new ArchiverFacade(_repo);
+            var result = facade.SplitArchive(selected);
+            MessageBox.Show(
+                result.Message,
+                result.Success ? "Успішно" : "Помилка",
+                MessageBoxButton.OK,
+                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+            );
+        }
     }
 }

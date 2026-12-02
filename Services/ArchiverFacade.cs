@@ -26,7 +26,6 @@ namespace ArchiverApp.Services
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
             strategy.Compress(files, archivePath);
 
-// рахуємо загальний стиснутий і оригінальний розміри
             long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
             long totalOriginalSize = 0;
             foreach (var filePath in files)
@@ -94,13 +93,11 @@ namespace ArchiverApp.Services
             return Convert.ToHexString(hash);
         }
 
-// отримання вмісту архіву з бази
         public List<ArchiveItem> GetArchiveItems(Archive archive)
         {
             return _repo.GetArchiveItems(archive.Id.ToString());
         }
 
-// видалення архіву з диска (разом із .part файлами) та з бд
         public void DeleteArchive(Archive archive)
         {
             string fileName = $"{archive.Name}{archive.Format}";
@@ -118,6 +115,43 @@ namespace ArchiverApp.Services
             }
 
             _repo.DeleteArchive(archive.Id.ToString());
+        }
+
+        public (bool Success, string Message) SplitArchive(Archive archive, int partSizeBytes = 50 * 1024)
+        {
+            string fileName = $"{archive.Name}{archive.Format}";
+            string archivePath = Path.Combine(_archivesFolder, fileName);
+
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            if (partSizeBytes <= 0)
+                return (false, "Розмір частини має бути більшим за 0.");
+
+            foreach (var oldPart in Directory.GetFiles(_archivesFolder, $"{fileName}.part*"))
+            {
+                File.Delete(oldPart);
+            }
+
+            int partNumber = 1;
+            byte[] buffer = new byte[partSizeBytes];
+
+            using (var input = File.OpenRead(archivePath))
+            {
+                int bytesRead;
+                while ((bytesRead = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    string partPath = $"{archivePath}.part{partNumber}";
+                    using (var output = File.Create(partPath))
+                    {
+                        output.Write(buffer, 0, bytesRead);
+                    }
+                    partNumber++;
+                }
+            }
+
+            int totalParts = partNumber - 1;
+            return (true, $"Архів розбито на {totalParts} част. (по {partSizeBytes / 1024} КБ) у папці {_archivesFolder}.");
         }
     }
 }

@@ -25,6 +25,7 @@
             <Button Content="Перевірити" Click="TestArchive_Click" Margin="5" Padding="10,5"/>
             <Button Content="Вміст" Click="OpenDetails_Click" Margin="5" Padding="10,5"/>
             <Button Content="Видалити" Click="DeleteArchive_Click" Margin="5" Padding="10,5"/>
+            <Button Content="Розбити" Click="SplitArchive_Click" Margin="5" Padding="10,5"/>
         </StackPanel>
     </Grid>
 </Window>

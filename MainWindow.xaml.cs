@@ -47,7 +47,20 @@ namespace ArchiverApp
 
         private void CheckIntegrity_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("Цілісність перевірено. Пошкоджень не виявлено.", "Звіт", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var facade = new ArchiverFacade(_repo);
+            var result = facade.TestArchiveForDamage(selected);
+            MessageBox.Show(
+                result.Message,
+                result.IsHealthy ? "Тестування пройдено" : "Архів пошкоджено",
+                MessageBoxButton.OK,
+                result.IsHealthy ? MessageBoxImage.Information : MessageBoxImage.Error
+            );
         }
 
 

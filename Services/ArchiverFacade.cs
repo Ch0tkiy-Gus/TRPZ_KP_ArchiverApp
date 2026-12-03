@@ -7,6 +7,7 @@ using ArchiverApp.Data;
 using ArchiverApp.Models;
 using System.IO.Compression;
 using System.Linq;
+using System.Formats.Tar;
 
 namespace ArchiverApp.Services
 {
@@ -227,6 +228,66 @@ namespace ArchiverApp.Services
             _repo.UpdateArchiveContent(archive.Id.ToString(), updatedItems, newChecksum);
             archive.Checksum = newChecksum;
             archive.Items = updatedItems;
+        }
+
+// тестування архіву на наявність пошкоджень 
+        public (bool IsHealthy, string Message) TestArchiveForDamage(Archive archive)
+        {
+            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
+
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            try
+            {
+                int checkedFiles = 0;
+                byte[] buffer = new byte[8192];
+
+                if (archive.Format.Equals(".tar.gz", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var fileStream = File.OpenRead(archivePath);
+                    using var gzipStream = new GZipStream(fileStream, CompressionMode.Decompress);
+                    using var tarReader = new TarReader(gzipStream);
+
+                    TarEntry? entry;
+                    while ((entry = tarReader.GetNextEntry()) != null)
+                    {
+                        if (entry.DataStream != null)
+                        {
+                            while (entry.DataStream.Read(buffer, 0, buffer.Length) > 0) { }
+                        }
+
+                        if (entry.EntryType != TarEntryType.Directory)
+                            checkedFiles++;
+                    }
+                }
+                else
+                {
+                    using var zip = ZipFile.OpenRead(archivePath);
+                    foreach (var entry in zip.Entries)
+                    {
+                        using var entryStream = entry.Open();
+                        while (entryStream.Read(buffer, 0, buffer.Length) > 0) { }
+
+                        if (!string.IsNullOrEmpty(entry.Name))
+                            checkedFiles++;
+                    }
+                }
+
+                return (true, $"Тестування завершено успішно.\nПеревірено файлів: {checkedFiles}.\nПошкоджень структури не виявлено.");
+            }
+            catch (InvalidDataException ex)
+            {
+                return (false, $"Виявлено пошкодження архіву!\nСтруктура або стиснуті дані пошкоджені: {ex.Message}");
+            }
+            catch (EndOfStreamException)
+            {
+                return (false, "Виявлено пошкодження архіву!\nФайл обірваний (неповні дані).");
+            }
+            catch (IOException ex)
+            {
+                return (false, $"Помилка читання файлу архіву: {ex.Message}");
+            }
         }
     }
 }

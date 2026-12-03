@@ -26,6 +26,9 @@ namespace ArchiverApp.Services
             Directory.CreateDirectory(_archivesFolder);
             string archivePath = Path.Combine(_archivesFolder, $"{name}{format}");
 
+            if (File.Exists(archivePath))
+                throw new System.InvalidOperationException($"Архів «{name}{format}» уже існує. Оберіть іншу назву або видаліть старий.");
+
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
             strategy.Compress(paths, archivePath, compressionLevel);
 
@@ -327,6 +330,47 @@ namespace ArchiverApp.Services
             archive.Meta.IsEncrypted = isEncrypted;
 
             return (true, "Метадані архіву оновлено.");
+        }
+
+// об'єднання багатотомних частин (.part1, .part2...) у цілий архів
+        public (bool Success, string Message) MergeArchiveParts(Archive archive)
+        {
+            string baseFileName = $"{archive.Name}{archive.Format}";
+            string archivePath = Path.Combine(_archivesFolder, baseFileName);
+
+            if (!Directory.Exists(_archivesFolder))
+                return (false, "Папку архівів не знайдено.");
+
+            var partFiles = Directory.GetFiles(_archivesFolder, $"{baseFileName}.part*")
+                .Select(path =>
+                {
+                    string ext = Path.GetExtension(path);
+                    int.TryParse(ext.Replace(".part", ""), out int partNumber);
+                    return new { Path = path, PartNumber = partNumber };
+                })
+                .Where(x => x.PartNumber > 0)
+                .OrderBy(x => x.PartNumber)
+                .Select(x => x.Path)
+                .ToList();
+
+            if (partFiles.Count == 0)
+                return (false, "Частини архіву (.part) не знайдено. Спочатку виконайте розбиття.");
+
+            using (var output = File.Create(archivePath))
+            {
+                foreach (var part in partFiles)
+                {
+                    using var input = File.OpenRead(part);
+                    input.CopyTo(output);
+                }
+            }
+
+            string mergedChecksum = ComputeSha256(archivePath);
+            bool checksumMatch = string.Equals(mergedChecksum, archive.Checksum, StringComparison.OrdinalIgnoreCase);
+
+            return checksumMatch
+                ? (true, $"Архів успішно зібрано з {partFiles.Count} частин.\nКонтрольна сума SHA-256 збігається!")
+                : (false, $"Архів зібрано з {partFiles.Count} частин, але контрольна сума SHA-256 не збігається (можливо, бракує частини).");
         }
     }
 }

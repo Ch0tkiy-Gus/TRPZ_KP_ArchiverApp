@@ -84,11 +84,18 @@ namespace ArchiverApp
 
             string format = (FormatComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? ".zip";
 
-            var facade = new ArchiverFacade(_repo);
-            facade.CreateArchive(name, format, compressionLevel, _selectedPaths);
+            try
+            {
+                var facade = new ArchiverFacade(_repo);
+                facade.CreateArchive(name, format, compressionLevel, _selectedPaths);
 
-            DialogResult = true;
-            Close();
+                DialogResult = true;
+                Close();
+            }
+            catch (System.InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Архів уже існує", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)

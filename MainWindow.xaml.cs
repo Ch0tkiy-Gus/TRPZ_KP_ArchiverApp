@@ -147,5 +147,23 @@ namespace ArchiverApp
                 result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
             );
         }
+
+        private void MergeArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var facade = new ArchiverFacade(_repo);
+            var result = facade.MergeArchiveParts(selected);
+            MessageBox.Show(
+                result.Message,
+                result.Success ? "Об'єднання завершено" : "Помилка",
+                MessageBoxButton.OK,
+                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+            );
+        }
     }
 }

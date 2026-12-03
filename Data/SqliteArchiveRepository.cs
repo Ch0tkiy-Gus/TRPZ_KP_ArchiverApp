@@ -139,5 +139,29 @@ namespace ArchiverApp.Data
                     _db.Close();
             }
         }
+
+// отримання метаданих архіву
+        public Metadata? GetMetadata(string archiveId)
+        {
+            string sql = "SELECT CreatedAt, CompressionLevel, IsEncrypted FROM Metadata WHERE ArchiveId = @ArchiveId";
+            return _db.QuerySingleOrDefault<Metadata>(sql, new { ArchiveId = archiveId });
+        }
+
+// оновлення метаданих архіву
+        public void UpdateMetadata(string archiveId, int compressionLevel, bool isEncrypted)
+        {
+            int rows = _db.Execute(
+                "UPDATE Metadata SET CompressionLevel = @CompressionLevel, IsEncrypted = @IsEncrypted WHERE ArchiveId = @ArchiveId",
+                new { ArchiveId = archiveId, CompressionLevel = compressionLevel, IsEncrypted = isEncrypted }
+            );
+
+            if (rows == 0)
+            {
+                _db.Execute(
+                    "INSERT INTO Metadata (ArchiveId, CreatedAt, CompressionLevel, IsEncrypted) VALUES (@ArchiveId, @CreatedAt, @CompressionLevel, @IsEncrypted)",
+                    new { ArchiveId = archiveId, CreatedAt = System.DateTime.Now, CompressionLevel = compressionLevel, IsEncrypted = isEncrypted }
+                );
+            }
+        }
     }
 }

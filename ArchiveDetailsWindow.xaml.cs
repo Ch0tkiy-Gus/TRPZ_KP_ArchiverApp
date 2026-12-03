@@ -18,11 +18,33 @@ namespace ArchiverApp
 
             ArchiveInfoText.Text = $"Архів: {_archive.Name}{_archive.Format}";
             LoadItems();
+            LoadMetadata();
         }
 
         private void LoadItems()
         {
             ItemsDataGrid.ItemsSource = _facade.GetArchiveItems(_archive);
+        }
+
+        private void LoadMetadata()
+        {
+            var meta = _facade.GetArchiveMetadata(_archive);
+            CreatedAtText.Text = $"Створено: {meta.CreatedAt:dd.MM.yyyy HH:mm}";
+            MetaCompressionTextBox.Text = meta.CompressionLevel.ToString();
+            MetaEncryptedCheckBox.IsChecked = meta.IsEncrypted;
+        }
+
+        private void SaveMetadata_Click(object sender, RoutedEventArgs e)
+        {
+            if (!int.TryParse(MetaCompressionTextBox.Text, out int level))
+            {
+                MessageBox.Show("Введіть ціле число від 1 до 9.");
+                return;
+            }
+
+            bool isEncrypted = MetaEncryptedCheckBox.IsChecked == true;
+            var result = _facade.UpdateArchiveMetadata(_archive, level, isEncrypted);
+            MessageBox.Show(result.Message, result.Success ? "Успіх" : "Помилка");
         }
 
         private void AddFile_Click(object sender, RoutedEventArgs e)

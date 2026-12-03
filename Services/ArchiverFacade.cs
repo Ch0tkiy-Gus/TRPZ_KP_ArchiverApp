@@ -304,5 +304,27 @@ namespace ArchiverApp.Services
 
             return (true, $"Архів успішно розпаковано у папку:\n{targetDir}");
         }
+
+// отримання метаданих архіву з бд
+        public Metadata GetArchiveMetadata(Archive archive)
+        {
+            var meta = _repo.GetMetadata(archive.Id.ToString()) ?? new Metadata { CompressionLevel = 5, IsEncrypted = false };
+            archive.Meta = meta;
+            return meta;
+        }
+
+// оновлення метаданих архіву в бд
+        public (bool Success, string Message) UpdateArchiveMetadata(Archive archive, int compressionLevel, bool isEncrypted)
+        {
+            if (compressionLevel < 1 || compressionLevel > 9)
+                return (false, "Рівень стиснення має бути від 1 до 9.");
+
+            _repo.UpdateMetadata(archive.Id.ToString(), compressionLevel, isEncrypted);
+            archive.Meta ??= new Metadata();
+            archive.Meta.CompressionLevel = compressionLevel;
+            archive.Meta.IsEncrypted = isEncrypted;
+
+            return (true, "Метадані архіву оновлено.");
+        }
     }
 }

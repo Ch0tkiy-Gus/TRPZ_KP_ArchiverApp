@@ -26,6 +26,15 @@ namespace ArchiverApp.Compression
                 }
             }
         }
+
+        public void ExtractTarGzip(string archiveFile, string outputDir)
+        {
+            Directory.CreateDirectory(outputDir);
+
+            using var fileStream = File.OpenRead(archiveFile);
+            using var gzipStream = new GZipStream(fileStream, CompressionMode.Decompress);
+            TarFile.ExtractToDirectory(gzipStream, outputDir, overwriteFiles: true);
+        }
     }
 }
 // стороння бібліотека для tar.gz

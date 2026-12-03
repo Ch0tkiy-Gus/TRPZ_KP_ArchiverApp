@@ -121,5 +121,31 @@ namespace ArchiverApp
                 result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
             );
         }
+
+        private void ExtractArchive_Click(object sender, RoutedEventArgs e)
+        {
+            if (ArchivesDataGrid.SelectedItem is not Archive selected)
+            {
+                MessageBox.Show("Оберіть архів зі списку.");
+                return;
+            }
+
+            var dialog = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = "Оберіть папку для розпакування архіву"
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            var facade = new ArchiverFacade(_repo);
+            var result = facade.ExtractArchive(selected, dialog.FolderName);
+            MessageBox.Show(
+                result.Message,
+                result.Success ? "Розпакування завершено" : "Помилка",
+                MessageBoxButton.OK,
+                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+            );
+        }
     }
 }

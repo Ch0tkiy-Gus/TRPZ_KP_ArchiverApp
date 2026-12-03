@@ -15,6 +15,11 @@ namespace ArchiverApp.Compression
         {
             _aceLib.PackToAce(files.ToArray(), archivePath);
         }
+
+        public void Extract(string archivePath, string destinationFolder)
+        {
+            _aceLib.UnpackAce(archivePath, destinationFolder);
+        }
     }
 }
 // адаптер щоб ace працював через ICompressionStrategy

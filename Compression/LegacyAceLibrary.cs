@@ -23,6 +23,12 @@ namespace ArchiverApp.Compression
                 }
             }
         }
+
+        public void UnpackAce(string archiveFile, string outputDir)
+        {
+            Directory.CreateDirectory(outputDir);
+            ZipFile.ExtractToDirectory(archiveFile, outputDir, overwriteFiles: true);
+        }
     }
 }
 // стороння бібліотека для ace (імітація)

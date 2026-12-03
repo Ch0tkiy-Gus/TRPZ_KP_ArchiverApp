@@ -26,6 +26,7 @@
             <Button Content="Тест пошкоджень" Click="CheckIntegrity_Click" Margin="3" Padding="8,5"/>
             <Button Content="Розбити" Click="SplitArchive_Click" Margin="3" Padding="8,5"/>
             <Button Content="Видалити" Click="DeleteArchive_Click" Margin="3" Padding="8,5"/>
+            <Button Content="Розпакувати" Click="ExtractArchive_Click" Margin="3" Padding="8,5"/>
         </StackPanel>
     </Grid>
 </Window>

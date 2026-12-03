@@ -6,5 +6,6 @@ namespace ArchiverApp.Compression
     public interface ICompressionStrategy
     {
         void Compress(List<string> files, string archivePath);
+        void Extract(string archivePath, string destinationFolder);
     }
 }

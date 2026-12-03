@@ -289,5 +289,20 @@ namespace ArchiverApp.Services
                 return (false, $"Помилка читання файлу архіву: {ex.Message}");
             }
         }
+
+// розпакування архіву в окрему папку за назвою архіву
+        public (bool Success, string Message) ExtractArchive(Archive archive, string destinationFolder)
+        {
+            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
+
+            if (!File.Exists(archivePath))
+                return (false, "Файл архіву не знайдено на диску.");
+
+            string targetDir = Path.Combine(destinationFolder, archive.Name);
+            ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(archive.Format);
+            strategy.Extract(archivePath, targetDir);
+
+            return (true, $"Архів успішно розпаковано у папку:\n{targetDir}");
+        }
     }
 }

@@ -25,5 +25,11 @@ namespace ArchiverApp.Compression
                 }
             }
         }
+
+        public void Extract(string archivePath, string destinationFolder)
+        {
+            Directory.CreateDirectory(destinationFolder);
+            ZipFile.ExtractToDirectory(archivePath, destinationFolder, overwriteFiles: true);
+        }
     }
 }

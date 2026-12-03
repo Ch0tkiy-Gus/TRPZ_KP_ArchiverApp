@@ -21,19 +21,21 @@ namespace ArchiverApp.Services
             _repo = repo;
         }
 
-        public Archive CreateArchive(string name, string format, int compressionLevel, List<string> files)
+        public Archive CreateArchive(string name, string format, int compressionLevel, List<string> paths)
         {
             Directory.CreateDirectory(_archivesFolder);
             string archivePath = Path.Combine(_archivesFolder, $"{name}{format}");
 
             ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(format);
-            strategy.Compress(files, archivePath);
+            strategy.Compress(paths, archivePath, compressionLevel);
 
+            var entries = ArchiveEntryHelper.CollectEntries(paths);
             long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
             long totalOriginalSize = 0;
-            foreach (var filePath in files)
+
+            foreach (var (fullPath, _) in entries)
             {
-                var fi = new FileInfo(filePath);
+                var fi = new FileInfo(fullPath);
                 if (fi.Exists)
                     totalOriginalSize += fi.Length;
             }
@@ -50,17 +52,17 @@ namespace ArchiverApp.Services
                 }
             };
 
-            foreach (var filePath in files)
+            foreach (var (fullPath, entryName) in entries)
             {
-                var fileInfo = new FileInfo(filePath);
+                var fileInfo = new FileInfo(fullPath);
                 long origSize = fileInfo.Exists ? fileInfo.Length : 0;
                 long packedSize = totalOriginalSize > 0
                     ? (long)Math.Round((double)origSize / totalOriginalSize * totalPackedSize)
-                    : (files.Count > 0 ? totalPackedSize / files.Count : 0);
+                    : (entries.Count > 0 ? totalPackedSize / entries.Count : 0);
 
                 archive.Items.Add(new ArchiveItem
                 {
-                    InternalPath = fileInfo.Name,
+                    InternalPath = entryName,
                     IsDirectory = false,
                     OriginalSize = origSize,
                     PackedSize = packedSize
@@ -308,7 +310,7 @@ namespace ArchiverApp.Services
 // отримання метаданих архіву з бд
         public Metadata GetArchiveMetadata(Archive archive)
         {
-            var meta = _repo.GetMetadata(archive.Id.ToString()) ?? new Metadata { CompressionLevel = 5, IsEncrypted = false };
+            var meta = _repo.GetMetadata(archive.Id.ToString()) ?? new Metadata { CompressionLevel = 2, IsEncrypted = false };
             archive.Meta = meta;
             return meta;
         }
@@ -316,8 +318,8 @@ namespace ArchiverApp.Services
 // оновлення метаданих архіву в бд
         public (bool Success, string Message) UpdateArchiveMetadata(Archive archive, int compressionLevel, bool isEncrypted)
         {
-            if (compressionLevel < 1 || compressionLevel > 9)
-                return (false, "Рівень стиснення має бути від 1 до 9.");
+            if (compressionLevel < 1 || compressionLevel > 3)
+                return (false, "Рівень стиснення має бути від 1 до 3.");
 
             _repo.UpdateMetadata(archive.Id.ToString(), compressionLevel, isEncrypted);
             archive.Meta ??= new Metadata();

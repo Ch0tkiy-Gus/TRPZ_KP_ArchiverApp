@@ -11,7 +11,7 @@ namespace ArchiverApp
     public partial class CreateArchiveWindow : Window
     {
         private readonly SqliteArchiveRepository _repo;
-        private List<string> _selectedFiles = new List<string>();
+        private readonly List<string> _selectedPaths = new List<string>();
 
         public CreateArchiveWindow(SqliteArchiveRepository repo)
         {
@@ -19,59 +19,82 @@ namespace ArchiverApp
             _repo = repo;
         }
 
-        // вибір файлів для архіву
         private void SelectFiles_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
                 Multiselect = true,
-                Title = "Оберіть файли для архіву"
+                Title = "Оберіть файли для архівації"
             };
 
             if (dialog.ShowDialog() == true)
             {
                 foreach (var file in dialog.FileNames)
                 {
-                    if (!_selectedFiles.Contains(file))
+                    if (!_selectedPaths.Contains(file))
                     {
-                        _selectedFiles.Add(file);
-                        FilesListBox.Items.Add(Path.GetFileName(file));
+                        _selectedPaths.Add(file);
+                        FilesListBox.Items.Add($"[Файл] {file}");
                     }
                 }
             }
         }
 
-        // перевірка полів і створення архіву через фасад
+        private void SelectFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Multiselect = true,
+                Title = "Оберіть папку для архівації"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                foreach (var folder in dialog.FolderNames)
+                {
+                    if (!_selectedPaths.Contains(folder))
+                    {
+                        _selectedPaths.Add(folder);
+                        FilesListBox.Items.Add($"[Папка] {folder}");
+                    }
+                }
+            }
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NameTextBox.Text))
+            string name = NameTextBox.Text.Trim();
+            if (string.IsNullOrEmpty(name))
             {
                 MessageBox.Show("Введіть назву архіву.");
                 return;
             }
 
-            if (_selectedFiles.Count == 0)
+            if (!int.TryParse(CompressionTextBox.Text, out int compressionLevel) || compressionLevel < 1 || compressionLevel > 3)
             {
-                MessageBox.Show("Оберіть хоча б один файл.");
+                MessageBox.Show("Рівень стиснення має бути від 1 до 3 (1 — легкий, 2 — оптимальний, 3 — максимальний).");
                 return;
             }
 
-            var format = (FormatComboBox.SelectedItem as ComboBoxItem)?.Content.ToString() ?? ".zip";
+            if (_selectedPaths.Count == 0)
+            {
+                MessageBox.Show("Оберіть хоча б один файл або папку.");
+                return;
+            }
+
+            string format = (FormatComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? ".zip";
 
             var facade = new ArchiverFacade(_repo);
-            facade.CreateArchive(
-                NameTextBox.Text,
-                format,
-                int.Parse(CompressionTextBox.Text),
-                _selectedFiles
-            );
+            facade.CreateArchive(name, format, compressionLevel, _selectedPaths);
 
             DialogResult = true;
+            Close();
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
+            Close();
         }
     }
 }

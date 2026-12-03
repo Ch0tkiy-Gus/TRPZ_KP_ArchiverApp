@@ -6,21 +6,19 @@ namespace ArchiverApp.Compression
 {
     public class RarCompressionStrategy : ICompressionStrategy
     {
-        public void Compress(List<string> files, string archivePath)
+        public void Compress(List<string> paths, string archivePath, int compressionLevel = 5)
         {
             if (File.Exists(archivePath))
-            {
                 File.Delete(archivePath);
-            }
+
+            var level = ArchiveEntryHelper.MapCompressionLevel(compressionLevel);
+            var entries = ArchiveEntryHelper.CollectEntries(paths);
 
             using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
             {
-                foreach (var file in files)
+                foreach (var (fullPath, entryName) in entries)
                 {
-                    if (File.Exists(file))
-                    {
-                        zip.CreateEntryFromFile(file, Path.GetFileName(file));
-                    }
+                    zip.CreateEntryFromFile(fullPath, entryName, level);
                 }
             }
         }

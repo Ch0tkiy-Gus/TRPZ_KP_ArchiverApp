@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using ArchiverApp.Compression;
 
 namespace ArchiverApp.Compression
 {
@@ -12,9 +11,9 @@ namespace ArchiverApp.Compression
             _tarGzLib = tarGzLib;
         }
 
-        public void Compress(List<string> files, string archivePath)
+        public void Compress(List<string> paths, string archivePath, int compressionLevel = 2)
         {
-            _tarGzLib.BuildTarGzip(files.ToArray(), archivePath, 6);
+            _tarGzLib.BuildTarGzip(paths.ToArray(), archivePath, compressionLevel);
         }
 
         public void Extract(string archivePath, string destinationFolder)

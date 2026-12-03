@@ -11,9 +11,9 @@ namespace ArchiverApp.Compression
             _aceLib = aceLib;
         }
 
-        public void Compress(List<string> files, string archivePath)
+        public void Compress(List<string> paths, string archivePath, int compressionLevel = 2)
         {
-            _aceLib.PackToAce(files.ToArray(), archivePath);
+            _aceLib.PackToAce(paths.ToArray(), archivePath, compressionLevel);
         }
 
         public void Extract(string archivePath, string destinationFolder)

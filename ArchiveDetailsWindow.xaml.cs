@@ -38,7 +38,7 @@ namespace ArchiverApp
         {
             if (!int.TryParse(MetaCompressionTextBox.Text, out int level))
             {
-                MessageBox.Show("Введіть ціле число від 1 до 9.");
+                MessageBox.Show("Введіть ціле число від 1 до 3.");
                 return;
             }
 

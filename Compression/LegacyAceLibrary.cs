@@ -5,21 +5,19 @@ namespace ArchiverApp.Compression
 {
     public class LegacyAceLibrary
     {
-        public void PackToAce(string[] files, string outputFile)
+        public void PackToAce(string[] sourceFiles, string outputFile, int compressionLevel = 5)
         {
             if (File.Exists(outputFile))
-            {
                 File.Delete(outputFile);
-            }
+
+            var level = ArchiveEntryHelper.MapCompressionLevel(compressionLevel);
+            var entries = ArchiveEntryHelper.CollectEntries(sourceFiles);
 
             using (var zip = ZipFile.Open(outputFile, ZipArchiveMode.Create))
             {
-                foreach (var file in files)
+                foreach (var (fullPath, entryName) in entries)
                 {
-                    if (File.Exists(file))
-                    {
-                        zip.CreateEntryFromFile(file, Path.GetFileName(file));
-                    }
+                    zip.CreateEntryFromFile(fullPath, entryName, level);
                 }
             }
         }
@@ -31,4 +29,3 @@ namespace ArchiverApp.Compression
         }
     }
 }
-// стороння бібліотека для ace (імітація)

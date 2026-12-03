@@ -1,3 +1,4 @@
+// LegacyTarGzLibrary.cs
 using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
@@ -6,24 +7,21 @@ namespace ArchiverApp.Compression
 {
     public class LegacyTarGzLibrary
     {
-        public void BuildTarGzip(string[] files, string outputFile, int compressionLevel)
+        public void BuildTarGzip(string[] sourceFiles, string outputFile, int compressionLevel = 5)
         {
             if (File.Exists(outputFile))
-            {
                 File.Delete(outputFile);
-            }
 
-            using (var fileStream = File.Create(outputFile))
-            using (var gzipStream = new GZipStream(fileStream, CompressionMode.Compress))
-            using (var tarWriter = new TarWriter(gzipStream))
+            var level = ArchiveEntryHelper.MapCompressionLevel(compressionLevel);
+            var entries = ArchiveEntryHelper.CollectEntries(sourceFiles);
+
+            using var fileStream = File.Create(outputFile);
+            using var gzipStream = new GZipStream(fileStream, level);
+            using var tarWriter = new TarWriter(gzipStream);
+
+            foreach (var (fullPath, entryName) in entries)
             {
-                foreach (var file in files)
-                {
-                    if (File.Exists(file))
-                    {
-                        tarWriter.WriteEntry(file, Path.GetFileName(file));
-                    }
-                }
+                tarWriter.WriteEntry(fullPath, entryName);
             }
         }
 

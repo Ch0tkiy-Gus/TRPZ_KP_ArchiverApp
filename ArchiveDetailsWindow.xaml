@@ -1,7 +1,7 @@
 <Window x:Class="ArchiverApp.ArchiveDetailsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Вміст та метадані архіву" Height="460" Width="620" WindowStartupLocation="CenterOwner">
+        Title="Вміст та метадані архіву" Height="460" Width="660" WindowStartupLocation="CenterOwner">
     <Grid Margin="15">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -15,7 +15,7 @@
         <Border Grid.Row="1" Background="#F5F7FA" BorderBrush="#DCE1E7" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,10">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="CreatedAtText" VerticalAlignment="Center" Margin="0,0,15,0"/>
-                <TextBlock Text="Рівень стиснення (1-9):" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Text="Рівень стиснення (1-3):" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBox x:Name="MetaCompressionTextBox" Width="36" VerticalContentAlignment="Center" Margin="0,0,15,0"/>
                 <CheckBox x:Name="MetaEncryptedCheckBox" Content="Шифрування" VerticalAlignment="Center" Margin="0,0,15,0"/>
                 <Button Content="Зберегти метадані" Click="SaveMetadata_Click" Padding="10,4"/>

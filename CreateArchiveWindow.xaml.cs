@@ -97,7 +97,11 @@ namespace ArchiverApp
             }
             catch (InvalidOperationException ex)
             {
-                MessageBox.Show(ex.Message, "Архів уже існує", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(ex.Message, "Помилка створення архіву", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Непередбачена помилка під час архівації:\n{ex.Message}", "Помилка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {

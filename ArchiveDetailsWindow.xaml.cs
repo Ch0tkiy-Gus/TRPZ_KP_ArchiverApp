@@ -26,12 +26,26 @@ namespace ArchiverApp
 
         private void LoadItems()
         {
-            ItemsDataGrid.ItemsSource = _facade.GetArchiveItems(_archive);
+            try
+            {
+                ItemsDataGrid.ItemsSource = _facade.GetArchiveItems(_archive);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Не вдалося завантажити список файлів:\n{ex.Message}", "Помилка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private async Task LoadItemsAsync()
         {
-            ItemsDataGrid.ItemsSource = await Task.Run(() => _facade.GetArchiveItems(_archive));
+            try
+            {
+                ItemsDataGrid.ItemsSource = await Task.Run(() => _facade.GetArchiveItems(_archive));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Не вдалося оновити список файлів:\n{ex.Message}", "Помилка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void LoadMetadata()
@@ -40,6 +54,25 @@ namespace ArchiverApp
             CreatedAtText.Text = $"Створено: {meta.CreatedAt:dd.MM.yyyy HH:mm}";
             MetaCompressionTextBox.Text = meta.CompressionLevel.ToString();
             MetaEncryptedCheckBox.IsChecked = meta.IsEncrypted;
+        }
+
+        private async Task RunBusyAsync(Func<Task> operation)
+        {
+            IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                await operation();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Сталася непередбачена помилка:\n{ex.Message}", "Помилка", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                IsEnabled = true;
+            }
         }
 
         private void SaveMetadata_Click(object sender, RoutedEventArgs e)
@@ -62,29 +95,22 @@ namespace ArchiverApp
                 Title = "Оберіть файл для додавання в архів"
             };
 
-            if (dialog.ShowDialog() == true)
-            {
-                IsEnabled = false;
-                Mouse.OverrideCursor = Cursors.Wait;
-                try
-                {
-                    var result = await _facade.AddFileToArchiveAsync(_archive, dialog.FileName);
-                    MessageBox.Show(
-                        result.Message,
-                        result.Success ? "Успішно" : "Помилка",
-                        MessageBoxButton.OK,
-                        result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-                    );
+            if (dialog.ShowDialog() != true)
+                return;
 
-                    if (result.Success)
-                        await LoadItemsAsync();
-                }
-                finally
-                {
-                    Mouse.OverrideCursor = null;
-                    IsEnabled = true;
-                }
-            }
+            await RunBusyAsync(async () =>
+            {
+                var result = await _facade.AddFileToArchiveAsync(_archive, dialog.FileName);
+                MessageBox.Show(
+                    result.Message,
+                    result.Success ? "Успішно" : "Помилка",
+                    MessageBoxButton.OK,
+                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+
+                if (result.Success)
+                    await LoadItemsAsync();
+            });
         }
 
         private async void RemoveFile_Click(object sender, RoutedEventArgs e)
@@ -104,9 +130,7 @@ namespace ArchiverApp
 
             if (confirm == MessageBoxResult.Yes)
             {
-                IsEnabled = false;
-                Mouse.OverrideCursor = Cursors.Wait;
-                try
+                await RunBusyAsync(async () =>
                 {
                     var result = await _facade.RemoveFileFromArchiveAsync(_archive, selected);
                     MessageBox.Show(
@@ -118,12 +142,7 @@ namespace ArchiverApp
 
                     if (result.Success)
                         await LoadItemsAsync();
-                }
-                finally
-                {
-                    Mouse.OverrideCursor = null;
-                    IsEnabled = true;
-                }
+                });
             }
         }
 

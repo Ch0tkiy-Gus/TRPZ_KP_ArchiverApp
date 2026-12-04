@@ -23,12 +23,26 @@ namespace ArchiverApp
 
         private void LoadArchives()
         {
-            ArchivesDataGrid.ItemsSource = _repo.GetAllArchives();
+            try
+            {
+                ArchivesDataGrid.ItemsSource = _repo.GetAllArchives();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Помилка завантаження списку архівів із БД:\n{ex.Message}", "Помилка бази даних", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private async Task LoadArchivesAsync()
         {
-            ArchivesDataGrid.ItemsSource = await Task.Run(() => _repo.GetAllArchives());
+            try
+            {
+                ArchivesDataGrid.ItemsSource = await Task.Run(() => _repo.GetAllArchives());
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Помилка оновлення списку архівів:\n{ex.Message}", "Помилка бази даних", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private async Task RunBusyAsync(Func<Task> operation)
@@ -38,6 +52,10 @@ namespace ArchiverApp
             try
             {
                 await operation();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Сталася непередбачена помилка:\n{ex.Message}", "Помилка", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -133,7 +151,13 @@ namespace ArchiverApp
                 await RunBusyAsync(async () =>
                 {
                     var facade = new ArchiverFacade(_repo);
-                    await facade.DeleteArchiveAsync(selected);
+                    var result = await facade.DeleteArchiveAsync(selected);
+                    if (!result.Success)
+                    {
+                        MessageBox.Show(result.Message, "Помилка видалення", MessageBoxButton.OK, MessageBoxImage.Error);
+                        return;
+                    }
+
                     await LoadArchivesAsync();
                 });
             }

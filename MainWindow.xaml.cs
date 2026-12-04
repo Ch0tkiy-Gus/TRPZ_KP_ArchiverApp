@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using ArchiverApp.Data;
 using ArchiverApp.Services;
@@ -8,7 +11,7 @@ namespace ArchiverApp
 {
     public partial class MainWindow : Window
     {
-        private SqliteArchiveRepository _repo;
+        private readonly SqliteArchiveRepository _repo;
 
         public MainWindow()
         {
@@ -23,16 +26,40 @@ namespace ArchiverApp
             ArchivesDataGrid.ItemsSource = _repo.GetAllArchives();
         }
 
-        private void CreateArchive_Click(object sender, RoutedEventArgs e)
+        private async Task LoadArchivesAsync()
         {
-            var createWindow = new CreateArchiveWindow(_repo);
+            ArchivesDataGrid.ItemsSource = await Task.Run(() => _repo.GetAllArchives());
+        }
+
+        private async Task RunBusyAsync(Func<Task> operation)
+        {
+            IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                await operation();
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                IsEnabled = true;
+            }
+        }
+
+        private async void CreateArchive_Click(object sender, RoutedEventArgs e)
+        {
+            var createWindow = new CreateArchiveWindow(_repo)
+            {
+                Owner = this
+            };
+
             if (createWindow.ShowDialog() == true)
             {
-                LoadArchives();
+                await LoadArchivesAsync();
             }
         }
 
-        private void TestArchive_Click(object sender, RoutedEventArgs e)
+        private async void TestArchive_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -40,12 +67,15 @@ namespace ArchiverApp
                 return;
             }
 
-            var facade = new ArchiverFacade(_repo);
-         var result = facade.VerifyArchive(selected);
-            MessageBox.Show(result.Message, result.IsValid ? "Успішно" : "Помилка");
+            await RunBusyAsync(async () =>
+            {
+                var facade = new ArchiverFacade(_repo);
+                var result = await facade.VerifyArchiveAsync(selected);
+                MessageBox.Show(result.Message, result.IsValid ? "Успішно" : "Помилка");
+            });
         }
 
-        private void CheckIntegrity_Click(object sender, RoutedEventArgs e)
+        private async void CheckIntegrity_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -53,18 +83,20 @@ namespace ArchiverApp
                 return;
             }
 
-            var facade = new ArchiverFacade(_repo);
-            var result = facade.TestArchiveForDamage(selected);
-            MessageBox.Show(
-                result.Message,
-                result.IsHealthy ? "Тестування пройдено" : "Архів пошкоджено",
-                MessageBoxButton.OK,
-                result.IsHealthy ? MessageBoxImage.Information : MessageBoxImage.Error
-            );
+            await RunBusyAsync(async () =>
+            {
+                var facade = new ArchiverFacade(_repo);
+                var result = await facade.TestArchiveForDamageAsync(selected);
+                MessageBox.Show(
+                    result.Message,
+                    result.IsHealthy ? "Тестування пройдено" : "Архів пошкоджено",
+                    MessageBoxButton.OK,
+                    result.IsHealthy ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+            });
         }
 
-
-        private void OpenDetails_Click(object sender, RoutedEventArgs e)
+        private async void OpenDetails_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -78,14 +110,14 @@ namespace ArchiverApp
                 Owner = this
             };
             detailsWindow.ShowDialog();
-            LoadArchives();
+            await LoadArchivesAsync();
         }
 
-        private void DeleteArchive_Click(object sender, RoutedEventArgs e)
+        private async void DeleteArchive_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
-                 MessageBox.Show("Оберіть архів зі списку.");
+                MessageBox.Show("Оберіть архів зі списку.");
                 return;
             }
 
@@ -97,14 +129,17 @@ namespace ArchiverApp
             );
 
             if (confirm == MessageBoxResult.Yes)
-         {
-                var facade = new ArchiverFacade(_repo);
-                facade.DeleteArchive(selected);
-                LoadArchives();
-            }  
+            {
+                await RunBusyAsync(async () =>
+                {
+                    var facade = new ArchiverFacade(_repo);
+                    await facade.DeleteArchiveAsync(selected);
+                    await LoadArchivesAsync();
+                });
+            }
         }
 
-        private void SplitArchive_Click(object sender, RoutedEventArgs e)
+        private async void SplitArchive_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -112,17 +147,20 @@ namespace ArchiverApp
                 return;
             }
 
-            var facade = new ArchiverFacade(_repo);
-            var result = facade.SplitArchive(selected);
-            MessageBox.Show(
-                result.Message,
-                result.Success ? "Успішно" : "Помилка",
-                MessageBoxButton.OK,
-                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-            );
+            await RunBusyAsync(async () =>
+            {
+                var facade = new ArchiverFacade(_repo);
+                var result = await facade.SplitArchiveAsync(selected);
+                MessageBox.Show(
+                    result.Message,
+                    result.Success ? "Успішно" : "Помилка",
+                    MessageBoxButton.OK,
+                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+            });
         }
 
-        private void ExtractArchive_Click(object sender, RoutedEventArgs e)
+        private async void ExtractArchive_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -138,17 +176,20 @@ namespace ArchiverApp
             if (dialog.ShowDialog() != true)
                 return;
 
-            var facade = new ArchiverFacade(_repo);
-            var result = facade.ExtractArchive(selected, dialog.FolderName);
-            MessageBox.Show(
-                result.Message,
-                result.Success ? "Розпакування завершено" : "Помилка",
-                MessageBoxButton.OK,
-                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-            );
+            await RunBusyAsync(async () =>
+            {
+                var facade = new ArchiverFacade(_repo);
+                var result = await facade.ExtractArchiveAsync(selected, dialog.FolderName);
+                MessageBox.Show(
+                    result.Message,
+                    result.Success ? "Розпакування завершено" : "Помилка",
+                    MessageBoxButton.OK,
+                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+            });
         }
 
-        private void MergeArchive_Click(object sender, RoutedEventArgs e)
+        private async void MergeArchive_Click(object sender, RoutedEventArgs e)
         {
             if (ArchivesDataGrid.SelectedItem is not Archive selected)
             {
@@ -156,14 +197,17 @@ namespace ArchiverApp
                 return;
             }
 
-            var facade = new ArchiverFacade(_repo);
-            var result = facade.MergeArchiveParts(selected);
-            MessageBox.Show(
-                result.Message,
-                result.Success ? "Об'єднання завершено" : "Помилка",
-                MessageBoxButton.OK,
-                result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-            );
+            await RunBusyAsync(async () =>
+            {
+                var facade = new ArchiverFacade(_repo);
+                var result = await facade.MergeArchivePartsAsync(selected);
+                MessageBox.Show(
+                    result.Message,
+                    result.Success ? "Об'єднання завершено" : "Помилка",
+                    MessageBoxButton.OK,
+                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+            });
         }
     }
 }

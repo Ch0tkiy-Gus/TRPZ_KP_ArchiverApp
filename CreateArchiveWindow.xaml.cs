@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 using ArchiverApp.Data;
 using ArchiverApp.Services;
@@ -61,7 +62,7 @@ namespace ArchiverApp
             }
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private async void Save_Click(object sender, RoutedEventArgs e)
         {
             string name = NameTextBox.Text.Trim();
             if (string.IsNullOrEmpty(name))
@@ -84,17 +85,24 @@ namespace ArchiverApp
 
             string format = (FormatComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? ".zip";
 
+            IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
             try
             {
                 var facade = new ArchiverFacade(_repo);
-                facade.CreateArchive(name, format, compressionLevel, _selectedPaths);
+                await facade.CreateArchiveAsync(name, format, compressionLevel, _selectedPaths);
 
                 DialogResult = true;
                 Close();
             }
-            catch (System.InvalidOperationException ex)
+            catch (InvalidOperationException ex)
             {
                 MessageBox.Show(ex.Message, "Архів уже існує", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+                IsEnabled = true;
             }
         }
 

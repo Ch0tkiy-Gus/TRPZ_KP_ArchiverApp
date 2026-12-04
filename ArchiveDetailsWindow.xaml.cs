@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Win32;
 using ArchiverApp.Models;
 using ArchiverApp.Services;
@@ -26,6 +29,11 @@ namespace ArchiverApp
             ItemsDataGrid.ItemsSource = _facade.GetArchiveItems(_archive);
         }
 
+        private async Task LoadItemsAsync()
+        {
+            ItemsDataGrid.ItemsSource = await Task.Run(() => _facade.GetArchiveItems(_archive));
+        }
+
         private void LoadMetadata()
         {
             var meta = _facade.GetArchiveMetadata(_archive);
@@ -47,7 +55,7 @@ namespace ArchiverApp
             MessageBox.Show(result.Message, result.Success ? "Успіх" : "Помилка");
         }
 
-        private void AddFile_Click(object sender, RoutedEventArgs e)
+        private async void AddFile_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
@@ -56,20 +64,30 @@ namespace ArchiverApp
 
             if (dialog.ShowDialog() == true)
             {
-                var result = _facade.AddFileToArchive(_archive, dialog.FileName);
-                MessageBox.Show(
-                    result.Message,
-                    result.Success ? "Успішно" : "Помилка",
-                    MessageBoxButton.OK,
-                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-                );
+                IsEnabled = false;
+                Mouse.OverrideCursor = Cursors.Wait;
+                try
+                {
+                    var result = await _facade.AddFileToArchiveAsync(_archive, dialog.FileName);
+                    MessageBox.Show(
+                        result.Message,
+                        result.Success ? "Успішно" : "Помилка",
+                        MessageBoxButton.OK,
+                        result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                    );
 
-                if (result.Success)
-                    LoadItems();
+                    if (result.Success)
+                        await LoadItemsAsync();
+                }
+                finally
+                {
+                    Mouse.OverrideCursor = null;
+                    IsEnabled = true;
+                }
             }
         }
 
-        private void RemoveFile_Click(object sender, RoutedEventArgs e)
+        private async void RemoveFile_Click(object sender, RoutedEventArgs e)
         {
             if (ItemsDataGrid.SelectedItem is not ArchiveItem selected)
             {
@@ -86,16 +104,26 @@ namespace ArchiverApp
 
             if (confirm == MessageBoxResult.Yes)
             {
-                var result = _facade.RemoveFileFromArchive(_archive, selected);
-                MessageBox.Show(
-                    result.Message,
-                    result.Success ? "Успішно" : "Помилка",
-                    MessageBoxButton.OK,
-                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
-                );
+                IsEnabled = false;
+                Mouse.OverrideCursor = Cursors.Wait;
+                try
+                {
+                    var result = await _facade.RemoveFileFromArchiveAsync(_archive, selected);
+                    MessageBox.Show(
+                        result.Message,
+                        result.Success ? "Успішно" : "Помилка",
+                        MessageBoxButton.OK,
+                        result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                    );
 
-                if (result.Success)
-                    LoadItems();
+                    if (result.Success)
+                        await LoadItemsAsync();
+                }
+                finally
+                {
+                    Mouse.OverrideCursor = null;
+                    IsEnabled = true;
+                }
             }
         }
 

@@ -8,6 +8,7 @@ using ArchiverApp.Models;
 using System.IO.Compression;
 using System.Linq;
 using System.Formats.Tar;
+using System.Threading.Tasks;
 
 namespace ArchiverApp.Services
 {
@@ -372,5 +373,33 @@ namespace ArchiverApp.Services
                 ? (true, $"Архів успішно зібрано з {partFiles.Count} частин.\nКонтрольна сума SHA-256 збігається!")
                 : (false, $"Архів зібрано з {partFiles.Count} частин, але контрольна сума SHA-256 не збігається (можливо, бракує частини).");
         }
+
+// асинхронні обгортки для виконання операцій у фоновому потоці
+        public Task<Archive> CreateArchiveAsync(string name, string format, int compressionLevel, List<string> paths)
+            => Task.Run(() => CreateArchive(name, format, compressionLevel, paths));
+
+        public Task<(bool IsValid, string Message)> VerifyArchiveAsync(Archive archive)
+            => Task.Run(() => VerifyArchive(archive));
+
+        public Task DeleteArchiveAsync(Archive archive)
+            => Task.Run(() => DeleteArchive(archive));
+
+        public Task<(bool Success, string Message)> SplitArchiveAsync(Archive archive, int partSizeBytes = 50 * 1024)
+            => Task.Run(() => SplitArchive(archive, partSizeBytes));
+
+        public Task<(bool Success, string Message)> AddFileToArchiveAsync(Archive archive, string filePath)
+            => Task.Run(() => AddFileToArchive(archive, filePath));
+
+        public Task<(bool Success, string Message)> RemoveFileFromArchiveAsync(Archive archive, ArchiveItem item)
+            => Task.Run(() => RemoveFileFromArchive(archive, item));
+
+        public Task<(bool IsHealthy, string Message)> TestArchiveForDamageAsync(Archive archive)
+            => Task.Run(() => TestArchiveForDamage(archive));
+
+        public Task<(bool Success, string Message)> ExtractArchiveAsync(Archive archive, string destinationFolder)
+            => Task.Run(() => ExtractArchive(archive, destinationFolder));
+
+        public Task<(bool Success, string Message)> MergeArchivePartsAsync(Archive archive)
+            => Task.Run(() => MergeArchiveParts(archive));
     }
 }

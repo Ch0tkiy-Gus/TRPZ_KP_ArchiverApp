@@ -50,10 +50,9 @@ namespace ArchiverApp
 
         private void LoadMetadata()
         {
-            var meta = _facade.GetArchiveMetadata(_archive);
-            CreatedAtText.Text = $"Створено: {meta.CreatedAt:dd.MM.yyyy HH:mm}";
-            MetaCompressionTextBox.Text = meta.CompressionLevel.ToString();
-            MetaEncryptedCheckBox.IsChecked = meta.IsEncrypted;
+         var meta = _facade.GetArchiveMetadata(_archive);
+         CreatedAtText.Text = $"Створено: {meta.CreatedAt:dd.MM.yyyy HH:mm}";
+         MetaCompressionTextBox.Text = meta.CompressionLevel.ToString();
         }
 
         private async Task RunBusyAsync(Func<Task> operation)
@@ -83,8 +82,7 @@ namespace ArchiverApp
                 return;
             }
 
-            bool isEncrypted = MetaEncryptedCheckBox.IsChecked == true;
-            var result = _facade.UpdateArchiveMetadata(_archive, level, isEncrypted);
+            var result = _facade.UpdateArchiveMetadata(_archive, level, false);
             MessageBox.Show(result.Message, result.Success ? "Успіх" : "Помилка");
         }
 
@@ -101,6 +99,31 @@ namespace ArchiverApp
             await RunBusyAsync(async () =>
             {
                 var result = await _facade.AddFileToArchiveAsync(_archive, dialog.FileName);
+                MessageBox.Show(
+                    result.Message,
+                    result.Success ? "Успішно" : "Помилка",
+                    MessageBoxButton.OK,
+                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Error
+                );
+
+                if (result.Success)
+                    await LoadItemsAsync();
+            });
+        }
+
+        private async void AddFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "Оберіть папку для додавання в архів"
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            await RunBusyAsync(async () =>
+            {
+                var result = await _facade.AddFolderToArchiveAsync(_archive, dialog.FolderName);
                 MessageBox.Show(
                     result.Message,
                     result.Success ? "Успішно" : "Помилка",

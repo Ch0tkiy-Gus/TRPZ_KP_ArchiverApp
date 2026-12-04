@@ -17,7 +17,6 @@
                 <TextBlock x:Name="CreatedAtText" VerticalAlignment="Center" Margin="0,0,15,0"/>
                 <TextBlock Text="Рівень стиснення (1-3):" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <TextBox x:Name="MetaCompressionTextBox" Width="36" VerticalContentAlignment="Center" Margin="0,0,15,0"/>
-                <CheckBox x:Name="MetaEncryptedCheckBox" Content="Шифрування" VerticalAlignment="Center" Margin="0,0,15,0"/>
                 <Button Content="Зберегти метадані" Click="SaveMetadata_Click" Padding="10,4"/>
             </StackPanel>
         </Border>
@@ -33,6 +32,7 @@
         <DockPanel Grid.Row="3" Margin="0,10,0,0">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                 <Button Content="Додати файл" Click="AddFile_Click" Padding="12,5" Margin="0,0,8,0"/>
+                <Button Content="Додати папку" Click="AddFolder_Click" Margin="0,0,10,0" Padding="10,5"/>
                 <Button Content="Видалити файл" Click="RemoveFile_Click" Padding="12,5"/>
             </StackPanel>
             <Button Content="Закрити" Click="Close_Click" Padding="15,5" HorizontalAlignment="Right"/>

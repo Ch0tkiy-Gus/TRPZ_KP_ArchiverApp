@@ -221,36 +221,140 @@ namespace ArchiverApp.Services
             }
         }
 
-// додавання файлу всередину існуючого .zip архіву
+// додавання файлу всередину архіву будь-якого підтримуваного формату
         public (bool Success, string Message) AddFileToArchive(Archive archive, string filePath)
         {
-            if (!archive.Format.Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                return (false, "Редагування вмісту підтримується лише для .zip архівів.");
+            if (!File.Exists(filePath))
+                return (false, "Обраний файл не знайдено.");
 
+            string fileName = Path.GetFileName(filePath);
+
+            return ModifyArchiveContent(archive, tempDir =>
+            {
+                string destinationPath = Path.Combine(tempDir, fileName);
+                File.Copy(filePath, destinationPath, overwrite: true);
+                return (true, $"Файл \"{fileName}\" додано до архіву ({archive.Format}). Контрольну суму оновлено.");
+            });
+        }
+
+// додавання папки (рекурсивно) всередину архіву будь-якого формату
+        public (bool Success, string Message) AddFolderToArchive(Archive archive, string folderPath)
+        {
+            if (!Directory.Exists(folderPath))
+                return (false, "Обрану папку не знайдено.");
+
+            if (Directory.GetFiles(folderPath, "*", SearchOption.AllDirectories).Length == 0)
+                return (false, "Обрана папка порожня — немає файлів для додавання.");
+
+            string folderName = new DirectoryInfo(folderPath).Name;
+
+            return ModifyArchiveContent(archive, tempDir =>
+            {
+                string destinationDir = Path.Combine(tempDir, folderName);
+                CopyDirectory(folderPath, destinationDir);
+                return (true, $"Папку \"{folderName}\" додано до архіву ({archive.Format}). Контрольну суму оновлено.");
+            });
+        }
+
+// видалення файлу з архіву будь-якого підтримуваного формату
+        public (bool Success, string Message) RemoveFileFromArchive(Archive archive, ArchiveItem item)
+        {
+            return ModifyArchiveContent(archive, tempDir =>
+            {
+                string normalizedRelative = item.InternalPath.Replace('\\', '/').TrimStart('/');
+                if (normalizedRelative.StartsWith("./"))
+                    normalizedRelative = normalizedRelative.Substring(2);
+                normalizedRelative = normalizedRelative.Replace('/', Path.DirectorySeparatorChar);
+
+                string targetPath = Path.GetFullPath(Path.Combine(tempDir, normalizedRelative));
+                string rootPath = Path.GetFullPath(tempDir);
+
+                if (!targetPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase))
+                    return (false, "Некоректний шлях елемента всередині архіву.");
+
+                if (File.Exists(targetPath))
+                {
+                    File.Delete(targetPath);
+                }
+                else if (Directory.Exists(targetPath))
+                {
+                    Directory.Delete(targetPath, true);
+                }
+                else
+                {
+                    return (false, $"Елемент \"{item.InternalPath}\" не знайдено всередині архіву.");
+                }
+
+                return (true, $"Елемент \"{item.InternalPath}\" видалено з архіву ({archive.Format}). Контрольну суму оновлено.");
+            });
+        }
+
+// універсальне редагування архіву через тимчасове розпакування та перепакування
+        private (bool Success, string Message) ModifyArchiveContent(Archive archive, Func<string, (bool Changed, string Message)> modifyAction)
+        {
             string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
             if (!File.Exists(archivePath))
                 return (false, "Файл архіву не знайдено на диску.");
 
-            if (!File.Exists(filePath))
-                return (false, "Обраний файл не знайдено.");
+            string tempWorkDir = Path.Combine(Path.GetTempPath(), $"ArchiverEdit_{Guid.NewGuid():N}");
+            string tempArchivePath = Path.Combine(Path.GetTempPath(), $"ArchiverOut_{Guid.NewGuid():N}{archive.Format}");
 
             try
             {
-                string entryName = Path.GetFileName(filePath);
+                Directory.CreateDirectory(tempWorkDir);
 
-                using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update))
+                ICompressionStrategy strategy = ArchiveFactory.CreateStrategy(archive.Format);
+                strategy.Extract(archivePath, tempWorkDir);
+
+                var (changed, message) = modifyAction(tempWorkDir);
+                if (!changed)
+                    return (false, message);
+
+                var topLevelPaths = Directory.GetFileSystemEntries(tempWorkDir).ToList();
+                int compressionLevel = GetArchiveMetadata(archive).CompressionLevel;
+
+                strategy.Compress(topLevelPaths, tempArchivePath, compressionLevel);
+                File.Copy(tempArchivePath, archivePath, overwrite: true);
+
+                var entries = ArchiveEntryHelper.CollectEntries(topLevelPaths);
+                long totalPackedSize = File.Exists(archivePath) ? new FileInfo(archivePath).Length : 0;
+                long totalOriginalSize = 0;
+
+                foreach (var (fullPath, _) in entries)
                 {
-                    var existing = zip.GetEntry(entryName);
-                    existing?.Delete();
-                    zip.CreateEntryFromFile(filePath, entryName);
+                    var fi = new FileInfo(fullPath);
+                    if (fi.Exists)
+                        totalOriginalSize += fi.Length;
                 }
 
-                SyncZipWithDatabase(archive, archivePath);
-                return (true, $"Файл \"{entryName}\" додано до архіву. Контрольну суму оновлено.");
+                var updatedItems = new List<ArchiveItem>();
+                foreach (var (fullPath, entryName) in entries)
+                {
+                    var fileInfo = new FileInfo(fullPath);
+                    long origSize = fileInfo.Exists ? fileInfo.Length : 0;
+                    long packedSize = totalOriginalSize > 0
+                        ? (long)Math.Round((double)origSize / totalOriginalSize * totalPackedSize)
+                        : (entries.Count > 0 ? totalPackedSize / entries.Count : 0);
+
+                    updatedItems.Add(new ArchiveItem
+                    {
+                        InternalPath = entryName,
+                        IsDirectory = false,
+                        OriginalSize = origSize,
+                        PackedSize = packedSize
+                    });
+                }
+
+                string newChecksum = ComputeSha256(archivePath);
+                _repo.UpdateArchiveContent(archive.Id.ToString(), updatedItems, newChecksum);
+                archive.Checksum = newChecksum;
+                archive.Items = updatedItems;
+
+                return (true, message);
             }
             catch (InvalidDataException)
             {
-                return (false, "Неможливо оновити архів: файл архіву пошкоджено.");
+                return (false, "Неможливо відредагувати архів: файл пошкоджено або має некоректний формат.");
             }
             catch (IOException ex)
             {
@@ -258,79 +362,41 @@ namespace ArchiverApp.Services
             }
             catch (UnauthorizedAccessException)
             {
-                return (false, "Немає прав доступу до вибраного файлу або архіву.");
+                return (false, "Немає прав доступу для зміни файлів архіву.");
             }
             catch (Exception ex)
             {
-                return (false, $"Не вдалося додати файл до архіву: {ex.Message}");
+                return (false, $"Не вдалося відредагувати архів: {ex.Message}");
+            }
+            finally
+            {
+                if (Directory.Exists(tempWorkDir))
+                {
+                    try { Directory.Delete(tempWorkDir, true); } catch { }
+                }
+
+                if (File.Exists(tempArchivePath))
+                {
+                    try { File.Delete(tempArchivePath); } catch { }
+                }
             }
         }
 
-        public (bool Success, string Message) RemoveFileFromArchive(Archive archive, ArchiveItem item)
+        private static void CopyDirectory(string sourceDir, string destinationDir)
         {
-            if (!archive.Format.Equals(".zip", StringComparison.OrdinalIgnoreCase))
-                return (false, "Редагування вмісту підтримується лише для .zip архівів.");
+            Directory.CreateDirectory(destinationDir);
 
-            string archivePath = Path.Combine(_archivesFolder, $"{archive.Name}{archive.Format}");
-            if (!File.Exists(archivePath))
-                return (false, "Файл архіву не знайдено на диску.");
-
-            try
+            foreach (var file in Directory.GetFiles(sourceDir))
             {
-                using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Update))
-                {
-                    var entry = zip.GetEntry(item.InternalPath)
-                        ?? zip.Entries.FirstOrDefault(e => Path.GetFileName(e.FullName) == item.InternalPath);
-
-                    if (entry == null)
-                        return (false, "Файл не знайдено всередині архіву.");
-
-                    entry.Delete();
-                }
-
-                SyncZipWithDatabase(archive, archivePath);
-                return (true, $"Файл \"{item.InternalPath}\" видалено з архіву. Контрольну суму оновлено.");
-            }
-            catch (InvalidDataException)
-            {
-                return (false, "Неможливо змінити архів: файл архіву пошкоджено.");
-            }
-            catch (IOException ex)
-            {
-                return (false, $"Помилка доступу до файлу архіву: {ex.Message}");
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return (false, "Немає прав доступу для зміни архіву.");
-            }
-            catch (Exception ex)
-            {
-                return (false, $"Не вдалося видалити файл з архіву: {ex.Message}");
-            }
-        }
-
-        private void SyncZipWithDatabase(Archive archive, string archivePath)
-        {
-            var updatedItems = new List<ArchiveItem>();
-
-            using (var zip = ZipFile.OpenRead(archivePath))
-            {
-                foreach (var entry in zip.Entries)
-                {
-                    updatedItems.Add(new ArchiveItem
-                    {
-                        InternalPath = entry.FullName,
-                        IsDirectory = string.IsNullOrEmpty(entry.Name),
-                        OriginalSize = entry.Length,
-                        PackedSize = entry.CompressedLength
-                    });
-                }
+                string destFile = Path.Combine(destinationDir, Path.GetFileName(file));
+                File.Copy(file, destFile, overwrite: true);
             }
 
-            string newChecksum = ComputeSha256(archivePath);
-            _repo.UpdateArchiveContent(archive.Id.ToString(), updatedItems, newChecksum);
-            archive.Checksum = newChecksum;
-            archive.Items = updatedItems;
+            foreach (var subDir in Directory.GetDirectories(sourceDir))
+            {
+                string destSubDir = Path.Combine(destinationDir, Path.GetFileName(subDir));
+                CopyDirectory(subDir, destSubDir);
+            }
         }
 
 // тестування архіву на наявність пошкоджень
@@ -542,6 +608,9 @@ namespace ArchiverApp.Services
 
         public Task<(bool Success, string Message)> AddFileToArchiveAsync(Archive archive, string filePath)
             => Task.Run(() => AddFileToArchive(archive, filePath));
+
+        public Task<(bool Success, string Message)> AddFolderToArchiveAsync(Archive archive, string folderPath)
+            => Task.Run(() => AddFolderToArchive(archive, folderPath));
 
         public Task<(bool Success, string Message)> RemoveFileFromArchiveAsync(Archive archive, ArchiveItem item)
             => Task.Run(() => RemoveFileFromArchive(archive, item));
